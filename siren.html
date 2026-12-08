@@ -105,7 +105,7 @@ kbd{font:600 12px Inter;background:#252b36;border-radius:4px;padding:1px 5px}
     <li>Pair the Bluetooth speaker to the phone first, then open this page and tap Power.</li>
     <li>iPhone: if nothing plays, flip the side ring/silent switch off silent and turn the phone volume all the way up.</li>
     <li>Keep this page open and the screen on. Locking the phone can stop the sound.</li>
-    <li>Sirens are modeled through a 100 W siren speaker with street echo. Wail and yelp start from the bottom of the sweep like real units.</li>
+    <li>Sirens are modeled through a 100 W siren speaker, dry, so the street adds its own echo. Wail and yelp start from the bottom of the sweep like real units.</li>
     <li>Fed Q winds up while it is on and coasts down when you tap it again. Hold Q Brake to stop it fast.</li>
     <li>Horn mutes the electronic tone while held, like a real controller.</li>
     <li>Keyboard: <kbd>1</kbd>-<kbd>4</kbd> tones, <kbd>R</kbd> rumbler, <kbd>Q</kbd> Fed Q, hold <kbd>H</kbd> horn, hold <kbd>M</kbd> manual, <kbd>Space</kbd> all off.</li>
@@ -137,11 +137,6 @@ function init(){
   PW={cos:ctx.createPeriodicWave(new Float32Array([0,-1]),new Float32Array([0,0]),{disableNormalization:true}),rotor:pulseWave(.32,40)};
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=10;comp.attack.value=.003;comp.release.value=.15;
   const out=gain($('vol').value/100);comp.connect(out).connect(ctx.destination);master=gain(1);master.connect(comp);
-  // outdoor street: buildings give a slapback echo and a short tail
-  const ir=ctx.createBuffer(2,ctx.sampleRate*1.8,ctx.sampleRate);
-  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<d.length;i++){const t=i/ctx.sampleRate;d[i]=(Math.random()*2-1)*Math.exp(-t*3.2)*(t<.012?t/.012:1)}}
-  const cv=ctx.createConvolver();cv.buffer=ir;chain(master,cv,gain(.22),comp);
-  const dl=ctx.createDelay(1);dl.delayTime.value=.19;const fb=gain(.28);master.connect(dl);dl.connect(fb).connect(dl);chain(dl,filt('lowpass',2500),gain(.22),comp);
   master.vol=out;
   // electronic tone: square into the siren speaker, pitch swept by an LFO on detune
   const [hi,ho]=hornSpeaker();ho.connect(master);
