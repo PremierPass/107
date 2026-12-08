@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Paul's Siren Controller</title>
-<meta name="claude:search" content="A phone siren controller for a parade golf cart, styled like a dark police light-bar control head with backlit buttons. Tap wail, yelp, phaser, hi-lo, rumbler, air horn, manual, or a Federal Q mechanical siren that winds up and coasts down, and play it through a Bluetooth speaker. A joke badge logo sits in the middle of the button grid.">
+<meta name="claude:search" content="A display-only siren controller for a parade golf cart, styled like a dark police light-bar control head with backlit buttons that light up when tapped. No sound plays. A joke badge logo sits in the middle of the button grid.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -33,7 +33,7 @@ h1 small{display:block;font:500 13px/1.3 Inter,sans-serif;color:var(--dim);text-
 </style>
 <div class="bar"><i></i><i></i></div>
 <div class="head">
-  <h1>Siren Control<small>Pair a Bluetooth speaker, then tap Power. <b id="st">Audio: off</b></small></h1>
+  <h1>Siren Control<small>Display only, no sound.</small></h1>
   <button id="pwr" type="button">POWER</button>
 </div>
 
@@ -97,189 +97,37 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red)}
 kbd{font:600 12px Inter;background:#252b36;border-radius:4px;padding:1px 5px}
 </style>
 <div class="row"><span>Q rotor</span><div class="gauge"><i id="qg"></i></div><output id="qrpm">0%</output></div>
-<div class="row"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="100" value="85"><output id="volo">85</output></div>
-
-<style>
-.rec{margin-top:16px;padding:14px;border-radius:16px;background:var(--panel);border:1px solid #2a313d}
-.rec h2{font:700 18px 'Saira Condensed',sans-serif;margin:0 0 4px;text-transform:uppercase}
-.rec p{margin:0 0 10px;font-size:13px;color:var(--dim)}
-.rg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.rec .k{min-height:70px}
-#recmsg{margin-top:8px;font-size:13px;color:var(--amber)}
-</style>
-<div class="rec">
-  <h2>Real recordings</h2>
-  <p>Real recorded sirens. Tap to loop, tap again to stop. Needs a data or Wi-Fi signal.</p>
-  <div class="rg">
-    <button class="k" data-rec="whelen" type="button">Whelen fire engine<span>wail, yelp, piercer</span></button>
-    <button class="k b" data-rec="dc" type="button">DC police<span>street recording</span></button>
-    <button class="k" data-rec="close" type="button">Siren close<span>long recording</span></button>
-    <button class="k b" data-rec="burst" type="button">Siren burst<span>short</span></button>
-    <button class="k" data-rec="amb" type="button">Ambulance<span>siren</span></button>
-    <button class="k b" data-rec="appr" type="button">Approaching<span>siren</span></button>
-  </div>
-  <div id="recmsg" hidden></div>
-  <p style="margin-top:10px">Sounds: "Whelen" by Heggyhomolit and "American police siren" by lezer, via Wikimedia Commons; others from the Google sound library, CC BY 4.0.</p>
-</div>
 
 <div class="tips">
-  <h2>Before the parade</h2>
-  <ul>
-    <li>Pair the Bluetooth speaker to the phone first, then open this page and tap Power.</li>
-    <li>iPhone: if nothing plays, flip the side ring/silent switch off silent and turn the phone volume all the way up.</li>
-    <li>Keep this page open and the screen on. Locking the phone can stop the sound.</li>
-    <li>Sirens are modeled through a 100 W siren speaker, dry, so the street adds its own echo. Wail and yelp start from the bottom of the sweep like real units.</li>
-    <li>Fed Q winds up while it is on and coasts down when you tap it again. Hold Q Brake to stop it fast.</li>
-    <li>Horn mutes the electronic tone while held, like a real controller.</li>
-    <li>Keyboard: <kbd>1</kbd>-<kbd>4</kbd> tones, <kbd>R</kbd> rumbler, <kbd>Q</kbd> Fed Q, hold <kbd>H</kbd> horn, hold <kbd>M</kbd> manual, <kbd>Space</kbd> all off.</li>
-  </ul>
+  <h2>Display mode</h2>
+  <p style="margin:0">Sound is turned off. Buttons, lights and the Q gauge still work for show.</p>
 </div>
 </div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-// Sweeps are in cents (log pitch) like real sirens. c = center Hz, d = sweep depth in cents, r = cycles per second
-const MODES={wail:{w:'cos',r:.2,c:960,d:720},yelp:{w:'cos',r:3.2,c:1000,d:640},phaser:{w:'saw',r:11,c:1080,d:-560},hilo:{w:'square',r:.95,c:860,d:191}};
-const S={mode:null,rum:false,qOn:false,brake:false,qs:0,man:false,ms:0,horn:false};
-let ctx,master,T,Q,H,PW,lock,last=performance.now();
-const curve=n=>{const c=new Float32Array(2048);for(let i=0;i<2048;i++)c[i]=Math.tanh(n*(i/1024-1));return c};
-function osc(type,f){const o=ctx.createOscillator();if(type)o.type=type;if(f)o.frequency.value=f;o.start();return o}
-function gain(v){const g=ctx.createGain();g.gain.value=v;return g}
-function filt(type,f,q,db){const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;if(q)b.Q.value=q;if(db)b.gain.value=db;return b}
-function shaper(n){const w=ctx.createWaveShaper();w.curve=curve(n);w.oversample='4x';return w}
-function chain(...n){for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1]}
-// 100 W siren speaker: overdriven amp into a horn driver with mid resonances and no real low end
-function hornSpeaker(){const i=gain(1),o=gain(1);chain(i,shaper(1.8),filt('highpass',420,.8),filt('peaking',1150,1.2,7),filt('peaking',2700,2,5),filt('lowpass',5200,.7),o);return[i,o]}
-function pulseWave(duty,N){const re=new Float32Array(N),im=new Float32Array(N);for(let n=1;n<N;n++){im[n]=Math.sin(Math.PI*n*duty)/n*(n%2?1:.8)}return ctx.createPeriodicWave(re,im)}
-
-function init(){
-  if(ctx){ctx.resume();return}
-  ctx=new (window.AudioContext||window.webkitAudioContext)();
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-  PW={cos:ctx.createPeriodicWave(new Float32Array([0,-1]),new Float32Array([0,0]),{disableNormalization:true}),rotor:pulseWave(.32,40)};
-  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=10;comp.attack.value=.003;comp.release.value=.15;
-  const out=gain($('vol').value/100);comp.connect(out).connect(ctx.destination);master=gain(1);master.connect(comp);
-  master.vol=out;
-  // electronic tone: square into the siren speaker, pitch swept by an LFO on detune
-  const [hi,ho]=hornSpeaker();ho.connect(master);
-  const lg=gain(0),a=osc('square',960),b=osc('square',960);b.detune.value=6;lg.connect(a.detune);lg.connect(b.detune);
-  const g=gain(0);chain(a,gain(.5),g);b.connect(gain(.35)).connect(g);g.connect(hi);
-  const r=osc('square',240);lg.connect(r.detune);const rg=gain(0);chain(r,filt('lowpass',300,1.2),rg,master);
-  T={lg,a,b,g,r,rg,lfo:null};
-  // Federal Q: chopper rotor pulse train, motor growl, air rush; pitch tracks rotor speed
-  const nb=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-  const n=ctx.createBufferSource();n.buffer=nb;n.loop=true;n.start();
-  const qa=ctx.createOscillator();qa.setPeriodicWave(PW.rotor);qa.frequency.value=30;qa.start();
-  const qb=ctx.createOscillator();qb.setPeriodicWave(PW.rotor);qb.frequency.value=30;qb.detune.value=-14;qb.start();
-  const mot=osc('sawtooth',8),bp=filt('bandpass',40,4),qlp=filt('lowpass',500,.9),qg=gain(0),qm=gain(.45),ng=gain(0),mg=gain(.5);
-  qa.connect(qm);qb.connect(gain(.6)).connect(qm);chain(n,bp,ng,qm);chain(mot,filt('lowpass',160),mg,qm);
-  chain(qm,shaper(2.2),filt('peaking',900,1,4),qlp,qg,master);
-  Q={qa,qb,mot,bp,qlp,qg,ng};
-  // air horn: buzzy reed chord through the same speaker, fast pitch drop on attack
-  const hg=gain(0),hs=shaper(5),buzz=osc('square',38),bz=gain(.25);buzz.connect(bz);
-  const ho2=[];[312,393,468].forEach(f=>{const o=osc('sawtooth',f);o.base=f;o.detune.value=Math.random()*10-5;bz.connect(o.detune);o.connect(hs);ho2.push(o)});
-  chain(hs,filt('bandpass',900,.6),hg,hi);H={hg,ho:ho2};
-  setInterval(tick,25);
-}
-
-function newLfo(M){
-  if(T.lfo){try{T.lfo.stop()}catch(e){}T.lfo.disconnect();T.lfo=null}
-  const o=ctx.createOscillator();if(M.w==='cos')o.setPeriodicWave(PW.cos);else o.type=M.w==='saw'?'sawtooth':'square';
-  o.frequency.value=M.r;o.connect(T.lg);o.start();T.lfo=o;
-}
-function applyTone(newMode){
-  if(!ctx)return;const t=ctx.currentTime,M=MODES[S.mode];
-  if(M&&newMode){newLfo(M);T.lg.gain.setValueAtTime(M.d,t);
-    for(const o of [T.a,T.b])o.frequency.setValueAtTime(M.c,t);T.r.frequency.setValueAtTime(M.c/4,t);}
-  if(!S.man&&!(S.ms>0&&!M))T.g.gain.setTargetAtTime(M&&!S.horn?.55:0,t,M?.015:.04);
-  T.rg.gain.setTargetAtTime(M&&S.rum&&!S.horn?1:0,t,.05);
-  ui();
-}
-
-function tick(){
-  const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;const t=ctx.currentTime;
-  if(S.qOn&&!S.brake)S.qs+=(1-S.qs)*dt/3.2;else S.qs-=S.qs*dt/(S.brake?.5:7);
-  if(S.qs<.002)S.qs=0;
-  const sp=S.qs,f=28+sp*1060,jit=(Math.random()-.5)*14*sp;
-  Q.qa.frequency.setTargetAtTime(f,t,.04);Q.qb.frequency.setTargetAtTime(f,t,.04);Q.qa.detune.setTargetAtTime(jit,t,.05);
-  Q.mot.frequency.setTargetAtTime(6+sp*55,t,.05);Q.bp.frequency.setTargetAtTime(f*2,t,.04);
-  Q.ng.gain.setTargetAtTime(.15+sp*sp*.7,t,.05);Q.qlp.frequency.setTargetAtTime(350+sp*3800,t,.05);
-  Q.qg.gain.setTargetAtTime(Math.pow(sp,.55)*.8,t,.04);
-  if(S.man)S.ms+=(1-S.ms)*dt/1.4;else S.ms-=S.ms*dt/1.1;
-  if(S.ms<.003)S.ms=0;
-  if(!S.mode&&(S.man||S.ms>0)){const mf=300+S.ms*1150;T.lg.gain.setTargetAtTime(0,t,.02);
-    T.a.frequency.setTargetAtTime(mf,t,.02);T.b.frequency.setTargetAtTime(mf,t,.02);T.r.frequency.setTargetAtTime(mf/4,t,.02);
-    T.g.gain.setTargetAtTime(S.horn?0:Math.min(1,S.ms*3)*.55,t,.03);T.rg.gain.setTargetAtTime(S.rum&&!S.horn?Math.min(1,S.ms*3):0,t,.05);}
-  const p=Math.round(S.qs*100);$('qg').style.width=p+'%';$('qrpm').textContent=p+'%';
-  document.body.classList.toggle('live',!!(S.mode||S.qs>.05||S.man||S.horn));
-}
-
+const S={mode:null,rum:false,qOn:false,brake:false,qs:0,man:false,horn:false};
+let last=performance.now();
 function ui(){
   document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===S.mode));
   $('rum').classList.toggle('on',S.rum);$('q').classList.toggle('on',S.qOn);
+  $('horn').classList.toggle('held',S.horn);$('man').classList.toggle('held',S.man);$('brake').classList.toggle('held',S.brake);
 }
-function setMode(m){S.mode=S.mode===m?null:m;S.ms=0;applyTone(true)}
-function toggleQ(){S.qOn=!S.qOn;ui()}
-function toggleRum(){S.rum=!S.rum;applyTone()}
-function horn(on){S.horn=on;$('horn').classList.toggle('held',on);if(H){const t=ctx.currentTime;H.hg.gain.setTargetAtTime(on?.6:0,t,on?.008:.03);if(on)H.ho.forEach(o=>{o.frequency.cancelScheduledValues(t);o.frequency.setValueAtTime(o.base*1.06,t);o.frequency.setTargetAtTime(o.base,t,.05)})}applyTone()}
-function manual(on){S.man=on;$('man').classList.toggle('held',on);if(on&&S.mode){S.mode=null}applyTone()}
-function brake(on){S.brake=on;$('brake').classList.toggle('held',on);if(on)S.qOn=false;ui()}
-function allOff(){S.mode=null;S.rum=false;S.qOn=false;S.man=false;S.ms=0;S.qs=0;horn(false);applyTone()}
-
-// iPhone fix: a looping silent <audio> switches the phone to "media playback" so the silent switch stops muting Web Audio
-let unlockEl;
-function silentWav(){const sr=8000,n=sr/2,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
-  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
-  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
-  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
-function unlock(){try{if(!unlockEl){unlockEl=new Audio(silentWav());unlockEl.loop=true;unlockEl.setAttribute('playsinline','')}const p=unlockEl.play();p&&p.catch(()=>{})}catch(e){}}
-function chirp(){const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.setValueAtTime(900,t);o.frequency.linearRampToValueAtTime(1400,t+.15);
-  g.gain.setValueAtTime(.3,t);g.gain.linearRampToValueAtTime(0,t+.18);o.connect(g).connect(master);o.start(t);o.stop(t+.2)}
-function status(){const s=$('st');if(!ctx){s.textContent='Audio: off';return}s.textContent=ctx.state==='running'?'Audio: running':'Audio: blocked, tap Power again';s.className=ctx.state==='running'?'ok':'bad'}
-setInterval(status,500);
-$('pwr').addEventListener('click',async()=>{
-  if(document.body.classList.contains('pw')&&ctx&&ctx.state==='running'){allOff();document.body.classList.remove('pw');$('pwr').classList.remove('on');$('pwr').textContent='POWER';try{lock&&lock.release()}catch(e){}return}
-  unlock();init();try{await ctx.resume()}catch(e){}chirp();status();
-  document.body.classList.add('pw');$('pwr').classList.add('on');$('pwr').textContent='ON';
-  try{lock=await navigator.wakeLock.request('screen')}catch(e){}
-});
-document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{init();setMode(b.dataset.mode)}));
-$('rum').addEventListener('click',()=>{init();toggleRum()});
-$('q').addEventListener('click',()=>{init();toggleQ()});
+setInterval(()=>{const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+  if(S.qOn&&!S.brake)S.qs+=(1-S.qs)*dt/3.2;else S.qs-=S.qs*dt/(S.brake?.5:7);if(S.qs<.002)S.qs=0;
+  const p=Math.round(S.qs*100);$('qg').style.width=p+'%';$('qrpm').textContent=p+'%';
+  document.body.classList.toggle('live',!!(document.body.classList.contains('pw')&&(S.mode||S.qs>.05||S.man||S.horn)));},50);
+function allOff(){S.mode=null;S.rum=false;S.qOn=false;S.man=false;S.horn=false;S.brake=false;S.qs=0;ui()}
+$('pwr').addEventListener('click',()=>{const on=!document.body.classList.contains('pw');if(!on)allOff();
+  document.body.classList.toggle('pw',on);$('pwr').classList.toggle('on',on);$('pwr').textContent=on?'ON':'POWER'});
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{S.mode=S.mode===b.dataset.mode?null:b.dataset.mode;ui()}));
+$('rum').addEventListener('click',()=>{S.rum=!S.rum;ui()});
+$('q').addEventListener('click',()=>{S.qOn=!S.qOn;ui()});
 $('alloff').addEventListener('click',allOff);
-function hold(el,fn){
-  el.addEventListener('pointerdown',e=>{init();try{el.setPointerCapture(e.pointerId)}catch(_){}fn(true)});
-  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>fn(false)));
-  el.addEventListener('contextmenu',e=>e.preventDefault());
-}
-hold($('horn'),horn);hold($('man'),manual);hold($('brake'),brake);
-$('vol').addEventListener('input',e=>{$('volo').textContent=e.target.value;if(master)master.vol.gain.setTargetAtTime(e.target.value/100,ctx.currentTime,.03)});
-const keys={'1':'wail','2':'yelp','3':'phaser','4':'hilo'};
-addEventListener('keydown',e=>{if(e.repeat||!document.body.classList.contains('pw'))return;const k=e.key.toLowerCase();
-  if(keys[k])setMode(keys[k]);else if(k==='r')toggleRum();else if(k==='q')toggleQ();else if(k==='h')horn(true);else if(k==='m')manual(true);else if(k==='b')brake(true);else if(k===' '){e.preventDefault();allOff()}});
-
-const W='https://upload.wikimedia.org/wikipedia/commons/',G='https://actions.google.com/sounds/v1/emergency/';
-const SRC={whelen:[W+'transcoded/b/b2/Whelen.ogg/Whelen.ogg.mp3',W+'b/b2/Whelen.ogg'],
-  dc:[W+'transcoded/a/ae/American_police_siren_i.ogg/American_police_siren_i.ogg.mp3',W+'a/ae/American_police_siren_i.ogg'],
-  close:[G+'emergency_siren_close_long.ogg'],burst:[G+'emergency_siren_short_burst.ogg'],amb:[G+'ambulance_siren.ogg'],appr:[G+'emergency_siren_approaching.ogg']};
-const REC={};let recOn=null;
-function msg(t){const m=$('recmsg');m.hidden=!t;m.textContent=t||''}
-function stopRec(){if(recOn){try{REC[recOn].pause();REC[recOn].currentTime=0}catch(e){}const b=document.querySelector('[data-rec="'+recOn+'"]');b&&b.classList.remove('on');recOn=null}}
-function playRec(id,b,i){
-  const a=new Audio();a.loop=true;a.preload='auto';a.setAttribute('playsinline','');a.volume=$('vol').value/100;
-  const fail=()=>{if(recOn!==id)return;if(i+1<SRC[id].length){playRec(id,b,i+1);return}
-    msg('That recording would not play on this phone. Try another, or use the buttons above.');b.classList.remove('on');recOn=null};
-  a.addEventListener('error',fail);a.addEventListener('playing',()=>msg(''));
-  a.src=SRC[id][i];REC[id]=a;const p=a.play();p&&p.catch(e=>{if(e&&e.name==='NotAllowedError')msg('Tap the button again to start the sound.');else fail()});
-}
-document.querySelectorAll('[data-rec]').forEach(b=>b.addEventListener('click',()=>{
-  const id=b.dataset.rec;if(recOn===id){stopRec();return}stopRec();
-  recOn=id;b.classList.add('on');msg('Loading recording...');playRec(id,b,0)}));
-$('vol').addEventListener('input',e=>{if(recOn)REC[recOn].volume=e.target.value/100});
-$('alloff').addEventListener('click',stopRec);
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='h')horn(false);else if(k==='m')manual(false);else if(k==='b')brake(false)});
-document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&document.body.classList.contains('pw')){try{ctx&&ctx.resume();lock=await navigator.wakeLock.request('screen')}catch(e){}}});
+function hold(el,k){el.addEventListener('pointerdown',e=>{try{el.setPointerCapture(e.pointerId)}catch(_){}S[k]=true;if(k==='brake')S.qOn=false;ui()});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>{S[k]=false;ui()}));el.addEventListener('contextmenu',e=>e.preventDefault())}
+hold($('horn'),'horn');hold($('man'),'man');hold($('brake'),'brake');
 }
 </script>
 </body></html>
