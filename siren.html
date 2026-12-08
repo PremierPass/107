@@ -109,15 +109,17 @@ kbd{font:600 12px Inter;background:#252b36;border-radius:4px;padding:1px 5px}
 </style>
 <div class="rec">
   <h2>Real recordings</h2>
-  <p>Recorded sirens from Google's sound library. Tap to loop, tap again to stop. Needs a data or Wi-Fi signal.</p>
+  <p>Real recorded sirens. Tap to loop, tap again to stop. Needs a data or Wi-Fi signal.</p>
   <div class="rg">
-    <button class="k" data-rec="emergency_siren_close_long" type="button">Siren close<span>long recording</span></button>
-    <button class="k b" data-rec="emergency_siren_short_burst" type="button">Siren burst<span>short</span></button>
-    <button class="k" data-rec="ambulance_siren" type="button">Ambulance<span>siren</span></button>
-    <button class="k b" data-rec="emergency_siren_approaching" type="button">Approaching<span>siren</span></button>
+    <button class="k" data-rec="whelen" type="button">Whelen fire engine<span>wail, yelp, piercer</span></button>
+    <button class="k b" data-rec="dc" type="button">DC police<span>street recording</span></button>
+    <button class="k" data-rec="close" type="button">Siren close<span>long recording</span></button>
+    <button class="k b" data-rec="burst" type="button">Siren burst<span>short</span></button>
+    <button class="k" data-rec="amb" type="button">Ambulance<span>siren</span></button>
+    <button class="k b" data-rec="appr" type="button">Approaching<span>siren</span></button>
   </div>
   <div id="recmsg" hidden></div>
-  <p style="margin-top:10px">Sounds: Google sound library, licensed CC BY 4.0.</p>
+  <p style="margin-top:10px">Sounds: "Whelen" by Heggyhomolit and "American police siren" by lezer, via Wikimedia Commons; others from the Google sound library, CC BY 4.0.</p>
 </div>
 
 <div class="tips">
@@ -257,13 +259,23 @@ const keys={'1':'wail','2':'yelp','3':'phaser','4':'hilo'};
 addEventListener('keydown',e=>{if(e.repeat||!document.body.classList.contains('pw'))return;const k=e.key.toLowerCase();
   if(keys[k])setMode(keys[k]);else if(k==='r')toggleRum();else if(k==='q')toggleQ();else if(k==='h')horn(true);else if(k==='m')manual(true);else if(k==='b')brake(true);else if(k===' '){e.preventDefault();allOff()}});
 
+const W='https://upload.wikimedia.org/wikipedia/commons/',G='https://actions.google.com/sounds/v1/emergency/';
+const SRC={whelen:[W+'transcoded/b/b2/Whelen.ogg/Whelen.ogg.mp3',W+'b/b2/Whelen.ogg'],
+  dc:[W+'transcoded/a/ae/American_police_siren_i.ogg/American_police_siren_i.ogg.mp3',W+'a/ae/American_police_siren_i.ogg'],
+  close:[G+'emergency_siren_close_long.ogg'],burst:[G+'emergency_siren_short_burst.ogg'],amb:[G+'ambulance_siren.ogg'],appr:[G+'emergency_siren_approaching.ogg']};
 const REC={};let recOn=null;
-function stopRec(){if(recOn){REC[recOn].pause();REC[recOn].currentTime=0;document.querySelector('[data-rec="'+recOn+'"]').classList.remove('on');recOn=null}}
+function msg(t){const m=$('recmsg');m.hidden=!t;m.textContent=t||''}
+function stopRec(){if(recOn){try{REC[recOn].pause();REC[recOn].currentTime=0}catch(e){}const b=document.querySelector('[data-rec="'+recOn+'"]');b&&b.classList.remove('on');recOn=null}}
+function playRec(id,b,i){
+  const a=new Audio();a.loop=true;a.preload='auto';a.setAttribute('playsinline','');a.volume=$('vol').value/100;
+  const fail=()=>{if(recOn!==id)return;if(i+1<SRC[id].length){playRec(id,b,i+1);return}
+    msg('That recording would not play on this phone. Try another, or use the buttons above.');b.classList.remove('on');recOn=null};
+  a.addEventListener('error',fail);a.addEventListener('playing',()=>msg(''));
+  a.src=SRC[id][i];REC[id]=a;const p=a.play();p&&p.catch(e=>{if(e&&e.name==='NotAllowedError')msg('Tap the button again to start the sound.');else fail()});
+}
 document.querySelectorAll('[data-rec]').forEach(b=>b.addEventListener('click',()=>{
   const id=b.dataset.rec;if(recOn===id){stopRec();return}stopRec();
-  let a=REC[id];if(!a){a=REC[id]=new Audio('https://actions.google.com/sounds/v1/emergency/'+id+'.ogg');a.loop=true;a.setAttribute('playsinline','');
-    a.addEventListener('error',()=>{const m=$('recmsg');m.hidden=false;m.textContent='This phone could not play that recording (it may not support the .ogg format). Use the synthesized buttons above.';b.classList.remove('on');if(recOn===id)recOn=null})}
-  a.volume=$('vol').value/100;const p=a.play();p&&p.catch(()=>{});recOn=id;b.classList.add('on')}));
+  recOn=id;b.classList.add('on');msg('Loading recording...');playRec(id,b,0)}));
 $('vol').addEventListener('input',e=>{if(recOn)REC[recOn].volume=e.target.value/100});
 $('alloff').addEventListener('click',stopRec);
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='h')horn(false);else if(k==='m')manual(false);else if(k==='b')brake(false)});
