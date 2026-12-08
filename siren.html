@@ -99,6 +99,27 @@ kbd{font:600 12px Inter;background:#252b36;border-radius:4px;padding:1px 5px}
 <div class="row"><span>Q rotor</span><div class="gauge"><i id="qg"></i></div><output id="qrpm">0%</output></div>
 <div class="row"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="100" value="85"><output id="volo">85</output></div>
 
+<style>
+.rec{margin-top:16px;padding:14px;border-radius:16px;background:var(--panel);border:1px solid #2a313d}
+.rec h2{font:700 18px 'Saira Condensed',sans-serif;margin:0 0 4px;text-transform:uppercase}
+.rec p{margin:0 0 10px;font-size:13px;color:var(--dim)}
+.rg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rec .k{min-height:70px}
+#recmsg{margin-top:8px;font-size:13px;color:var(--amber)}
+</style>
+<div class="rec">
+  <h2>Real recordings</h2>
+  <p>Recorded sirens from Google's sound library. Tap to loop, tap again to stop. Needs a data or Wi-Fi signal.</p>
+  <div class="rg">
+    <button class="k" data-rec="emergency_siren_close_long" type="button">Siren close<span>long recording</span></button>
+    <button class="k b" data-rec="emergency_siren_short_burst" type="button">Siren burst<span>short</span></button>
+    <button class="k" data-rec="ambulance_siren" type="button">Ambulance<span>siren</span></button>
+    <button class="k b" data-rec="emergency_siren_approaching" type="button">Approaching<span>siren</span></button>
+  </div>
+  <div id="recmsg" hidden></div>
+  <p style="margin-top:10px">Sounds: Google sound library, licensed CC BY 4.0.</p>
+</div>
+
 <div class="tips">
   <h2>Before the parade</h2>
   <ul>
@@ -235,6 +256,16 @@ $('vol').addEventListener('input',e=>{$('volo').textContent=e.target.value;if(ma
 const keys={'1':'wail','2':'yelp','3':'phaser','4':'hilo'};
 addEventListener('keydown',e=>{if(e.repeat||!document.body.classList.contains('pw'))return;const k=e.key.toLowerCase();
   if(keys[k])setMode(keys[k]);else if(k==='r')toggleRum();else if(k==='q')toggleQ();else if(k==='h')horn(true);else if(k==='m')manual(true);else if(k==='b')brake(true);else if(k===' '){e.preventDefault();allOff()}});
+
+const REC={};let recOn=null;
+function stopRec(){if(recOn){REC[recOn].pause();REC[recOn].currentTime=0;document.querySelector('[data-rec="'+recOn+'"]').classList.remove('on');recOn=null}}
+document.querySelectorAll('[data-rec]').forEach(b=>b.addEventListener('click',()=>{
+  const id=b.dataset.rec;if(recOn===id){stopRec();return}stopRec();
+  let a=REC[id];if(!a){a=REC[id]=new Audio('https://actions.google.com/sounds/v1/emergency/'+id+'.ogg');a.loop=true;a.setAttribute('playsinline','');
+    a.addEventListener('error',()=>{const m=$('recmsg');m.hidden=false;m.textContent='This phone could not play that recording (it may not support the .ogg format). Use the synthesized buttons above.';b.classList.remove('on');if(recOn===id)recOn=null})}
+  a.volume=$('vol').value/100;const p=a.play();p&&p.catch(()=>{});recOn=id;b.classList.add('on')}));
+$('vol').addEventListener('input',e=>{if(recOn)REC[recOn].volume=e.target.value/100});
+$('alloff').addEventListener('click',stopRec);
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='h')horn(false);else if(k==='m')manual(false);else if(k==='b')brake(false)});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&document.body.classList.contains('pw')){try{ctx&&ctx.resume();lock=await navigator.wakeLock.request('screen')}catch(e){}}});
 }
